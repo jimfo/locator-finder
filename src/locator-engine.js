@@ -161,38 +161,57 @@
     return { best, candidates, path, verified, insideShadow: element.getRootNode().nodeType === SHADOW_ROOT };
   }
 
-  // ---- Click picker ----
+  // ---- Picking elements ----
   let pickerHandler = null;
+  let pickerEvents = [];
   let lastPick = null;
 
-  // Listens for clicks anywhere on the page. A plain listener only sees the outer host of a
-  // shadow root (event.target is retargeted), but composedPath()[0] is the element that was
-  // really clicked. With blockPageActions, the page never sees the click, which is what a
-  // locator finder wants. A recorder would leave it off
+  // The element that was really under the pointer. A plain event.target is retargeted to the
+  // outer host of a shadow root, but composedPath()[0] is the real element (open roots only)
+  function targetOf(event) {
+    const target = event.composedPath()[0];
+    return target instanceof Element ? target : null;
+  }
+
+  // Listens for clicks anywhere on the page. Options:
+  //   blockPageActions: the page never sees the click (and the mouse and pointer events around it)
+  //   ignore(event):    return true to leave an event alone, such as clicks on a tool's own panel
+  //   onPick(pick, element): called with the locators after every click
   function startPicker(options) {
     stopPicker();
-    const blockPageActions = Boolean(options && options.blockPageActions);
+    const settings = options || {};
+    pickerEvents = settings.blockPageActions
+      ? ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']
+      : ['click'];
+
     pickerHandler = event => {
-      const target = event.composedPath()[0];
-      if (!(target instanceof Element)) return;
-      if (blockPageActions) {
+      if (settings.ignore && settings.ignore(event)) return;
+      const target = targetOf(event);
+      if (!target) return;
+      if (settings.blockPageActions) {
         event.preventDefault();
         event.stopPropagation();
       }
+      if (event.type !== 'click') return;
       lastPick = getLocators(target);
+      if (settings.onPick) settings.onPick(lastPick, target);
     };
+
     // The capture phase runs first, before any handler the page has registered
-    document.addEventListener('click', pickerHandler, true);
+    for (const type of pickerEvents) document.addEventListener(type, pickerHandler, true);
   }
 
   function stopPicker() {
-    if (pickerHandler) document.removeEventListener('click', pickerHandler, true);
+    if (pickerHandler) {
+      for (const type of pickerEvents) document.removeEventListener(type, pickerHandler, true);
+    }
     pickerHandler = null;
+    pickerEvents = [];
   }
 
   function getLastPick() {
     return lastPick;
   }
 
-  window.LocatorEngine = { getLocators, resolve, startPicker, stopPicker, getLastPick };
+  window.LocatorEngine = { getLocators, resolve, targetOf, startPicker, stopPicker, getLastPick };
 })();
