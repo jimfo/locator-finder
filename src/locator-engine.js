@@ -161,5 +161,38 @@
     return { best, candidates, path, verified, insideShadow: element.getRootNode().nodeType === SHADOW_ROOT };
   }
 
-  window.LocatorEngine = { getLocators, resolve };
+  // ---- Click picker ----
+  let pickerHandler = null;
+  let lastPick = null;
+
+  // Listens for clicks anywhere on the page. A plain listener only sees the outer host of a
+  // shadow root (event.target is retargeted), but composedPath()[0] is the element that was
+  // really clicked. With blockPageActions, the page never sees the click, which is what a
+  // locator finder wants. A recorder would leave it off
+  function startPicker(options) {
+    stopPicker();
+    const blockPageActions = Boolean(options && options.blockPageActions);
+    pickerHandler = event => {
+      const target = event.composedPath()[0];
+      if (!(target instanceof Element)) return;
+      if (blockPageActions) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      lastPick = getLocators(target);
+    };
+    // The capture phase runs first, before any handler the page has registered
+    document.addEventListener('click', pickerHandler, true);
+  }
+
+  function stopPicker() {
+    if (pickerHandler) document.removeEventListener('click', pickerHandler, true);
+    pickerHandler = null;
+  }
+
+  function getLastPick() {
+    return lastPick;
+  }
+
+  window.LocatorEngine = { getLocators, resolve, startPicker, stopPicker, getLastPick };
 })();
