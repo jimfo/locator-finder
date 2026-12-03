@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Shadow DOM fixture</title></head>
+<body>
+  <button id="outside-btn" data-test="outside">Outside</button>
+
+  <app-shell></app-shell>
+
+  <script>
+    // A card with its own shadow root. It is used twice, so the inner elements repeat
+    class UserCard extends HTMLElement {
+      connectedCallback() {
+        const root = this.attachShadow({ mode: 'open' });
+        root.innerHTML = `
+          <div class="card">
+            <input id="email" name="email" placeholder="Email">
+            <button class="action">Delete</button>
+          </div>`;
+      }
+    }
+    customElements.define('user-card', UserCard);
+
+    // The shell has a shadow root too, with two cards inside it (nested shadow roots)
+    class AppShell extends HTMLElement {
+      connectedCallback() {
+        const root = this.attachShadow({ mode: 'open' });
+        root.innerHTML = `
+          <button id="save-btn">Save</button>
+          <user-card data-test="first-card"></user-card>
+          <user-card></user-card>`;
+      }
+    }
+    customElements.define('app-shell', AppShell);
+  </script>
+</body>
+</html>

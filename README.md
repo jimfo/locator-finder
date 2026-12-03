@@ -6,15 +6,21 @@ This is the core of a planned set of tools: a locator finder, a Page Object gene
 
 ## What it does today
 
-- Generates candidates in order of stability: test attributes (`data-test`, `data-testid`, `data-qa`, `data-cy`), `id`, `name`, `aria-label`, button/link text, and a full XPath as a last resort
+- Generates candidates in order of stability: test attributes (`data-test`, `data-testid`, `data-qa`, `data-cy`), `id`, `name`, `aria-label`, button/link text, custom element tag names, and a structural fallback
 - Skips ids that look auto-generated (long digit runs or hash-like strings)
 - Verifies every candidate on the page and reports how many elements it matches
-- Picks the first candidate that is unique and matches the target element
+- Handles **open shadow roots**, including nested ones: it returns a `path` with one locator per level, outermost first, and `resolve(path)` follows it back to the element
+- Tells apart identical elements inside repeated components by their host elements
 
 ## What it does not do yet
 
-- Shadow DOM (open shadow roots) and iframes
+- Iframes
+- Closed shadow roots (page scripts cannot see inside them)
 - A browser extension or other interface
+
+## Note on shadow DOM results
+
+For an element inside a shadow root, `best` and `candidates` are unique only within that shadow root. Use `path` to find the element from the top of the page, and check `verified`.
 
 ## Project structure
 
