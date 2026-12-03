@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Locator fixture</title></head>
+<body>
+  <form>
+    <input id="user-name" name="user" placeholder="Username">
+    <input id="password" type="password" placeholder="Password">
+    <button type="button" id="login-button" data-test="login">Login</button>
+  </form>
+
+  <!-- an id that looks generated, so the engine should skip it -->
+  <input id="input-83920412" aria-label="Search" class="search">
+
+  <!-- two identical buttons, so the text locator is not unique -->
+  <div class="row"><span>Item A</span><button type="button" class="del">Delete</button></div>
+  <div class="row"><span>Item B</span><button type="button" class="del">Delete</button></div>
+</body>
+</html>
