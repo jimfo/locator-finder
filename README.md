@@ -14,11 +14,17 @@ This is the core of a planned set of tools: a locator finder, a Page Object gene
 - **Click picker:** `startPicker()` listens for clicks and uses `composedPath()` to identify the element that was really clicked, even inside open shadow roots, where a normal click listener only sees the outer host. With `blockPageActions`, the page never reacts to the click.
 - **Generated code is tested by running it:** the round-trip tests take the Selenium code the tool writes, execute it against the fixture pages (including nested shadow roots), and check that it finds the same element the engine started from
 
-## What it does not do yet
+## Status and limitations
+
+Proof of concept. The engine, the click picker and the extension work on the test pages in this repo, and the generated Selenium code is tested by running it.
+
+Not covered yet:
 
 - Iframes
 - Closed shadow roots (page scripts cannot see inside them)
-- A browser extension or other interface
+- Real-world applications such as Salesforce: it has not been verified there
+- The Playwright output is generated but not run in the tests
+- The extension is checked by hand, not by automated tests
 
 ## Note on shadow DOM results
 
