@@ -1,6 +1,8 @@
 // Shows a hover highlight and a results panel, using the engine to find locators.
 // Injected on demand by background.js. The panel lives in its own shadow root,
 // so the page's styles can't change it and its clicks aren't treated as picks.
+// The panel has two states: picking (hover and click collect locators) and paused
+// (the page behaves normally and the last result stays available to copy).
 (function () {
   if (window.__locatorFinder) return;
 
@@ -9,7 +11,8 @@
   let host = null;
   let overlay = null;
   let panel = null;
-  let active = false;
+  let picking = false;
+  let lastPick = null;
 
   const STYLE = `
     .overlay { position: fixed; pointer-events: none; z-index: 2147483646; box-sizing: border-box;
@@ -19,7 +22,12 @@
       z-index: 2147483647; box-sizing: border-box; padding: 12px; background: #fff; color: #202124;
       border: 1px solid #dadce0; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
       font: 13px/1.4 system-ui, sans-serif; }
-    .bar, .top { display: flex; justify-content: space-between; align-items: center; }
+    .panel.paused { width: 280px; }
+    .bar, .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .buttons { display: flex; gap: 6px; }
+    .badge { margin-left: 6px; padding: 1px 6px; border-radius: 10px; font-size: 11px;
+      background: #e6f4ea; color: #137333; }
+    .badge.paused { background: #fef7e0; color: #b06000; }
     .row { margin: 8px 0; }
     .label { font-weight: 600; }
     pre { margin: 4px 0; padding: 6px; background: #f1f3f4; border-radius: 4px;
@@ -47,12 +55,34 @@
     return host !== null && event.composedPath().includes(host);
   }
 
+  // Tells background.js about changes so the state survives page loads. If the extension was
+  // reloaded in the meantime, the message fails and that is fine
+  function notify(message) {
+    try {
+      const sent = chrome.runtime.sendMessage(message);
+      if (sent && sent.catch) sent.catch(() => {});
+    } catch (err) {
+      // extension context is gone
+    }
+  }
+
   function header() {
     const bar = el('div', 'bar');
-    bar.append(el('strong', '', 'Locator Finder'));
-    const close = el('button', '', 'Close');
-    close.addEventListener('click', toggle);
-    bar.append(close);
+    const title = el('div');
+    title.append(el('strong', '', 'Locator Finder'));
+    title.append(el('span', picking ? 'badge' : 'badge paused', picking ? 'On' : 'Paused'));
+
+    const buttons = el('div', 'buttons');
+    const toggleButton = el('button', '', picking ? 'Pause' : 'Resume');
+    toggleButton.addEventListener('click', () => setPicking(!picking));
+    const closeButton = el('button', '', 'Close');
+    closeButton.addEventListener('click', () => {
+      close();
+      notify({ type: 'closed' });
+    });
+    buttons.append(toggleButton, closeButton);
+
+    bar.append(title, buttons);
     return bar;
   }
 
@@ -100,27 +130,44 @@
     return details;
   }
 
-  function showMessage(text) {
-    panel.replaceChildren(header(), el('p', '', text));
-  }
-
-  function showPick(pick) {
-    const children = [header()];
+  // The result of one click, as a list of elements for the panel
+  function pickView(pick) {
+    const nodes = [];
     if (pick.path) {
-      children.push(el('p', pick.verified ? 'ok' : 'warn',
+      nodes.push(el('p', pick.verified ? 'ok' : 'warn',
         pick.verified
           ? 'Verified: this finds exactly this element.'
           : 'Not verified: this did not find the element again.'));
-      children.push(formatRow('Selenium (JavaScript)', formats.selenium(pick.path)));
-      children.push(formatRow('Playwright', formats.playwright(pick.path)));
-      children.push(formatRow(pick.path.length > 1 ? 'Path, outermost first' : 'Locator', formats.raw(pick.path)));
+      nodes.push(formatRow('Selenium (JavaScript)', formats.selenium(pick.path)));
+      nodes.push(formatRow('Playwright', formats.playwright(pick.path)));
+      nodes.push(formatRow(pick.path.length > 1 ? 'Path, outermost first' : 'Locator', formats.raw(pick.path)));
     } else {
-      children.push(el('p', 'warn', 'No unique locator found for this element.'));
+      nodes.push(el('p', 'warn', 'No unique locator found for this element.'));
     }
     if (pick.insideShadow) {
-      children.push(el('p', 'note', 'This element is inside a shadow root, so the locator has one step per level.'));
+      nodes.push(el('p', 'note', 'This element is inside a shadow root, so the locator has one step per level.'));
     }
-    children.push(candidatesTable(pick.candidates));
+    nodes.push(candidatesTable(pick.candidates));
+    return nodes;
+  }
+
+  // Draws the panel for the current state
+  function render() {
+    panel.className = picking ? 'panel' : 'panel paused';
+    const children = [header()];
+
+    if (picking) {
+      if (lastPick) children.push(...pickView(lastPick));
+      else children.push(el('p', '', 'Hover over the page, then click an element. The page will not react to the click.'));
+    } else {
+      children.push(el('p', 'note', 'Paused. Use the page normally, then click Resume to collect more locators.'));
+      if (lastPick) {
+        const details = el('details');
+        details.append(el('summary', '', 'Last result'));
+        details.append(...pickView(lastPick));
+        children.push(details);
+      }
+    }
     panel.replaceChildren(...children);
   }
 
@@ -138,7 +185,35 @@
     overlay.hidden = false;
   }
 
-  function turnOn() {
+  function startPicking() {
+    engine.startPicker({
+      blockPageActions: true,
+      ignore: isOurs,
+      onPick: pick => {
+        lastPick = pick;
+        render();
+      },
+    });
+    document.addEventListener('mousemove', onMove, true);
+    picking = true;
+  }
+
+  function stopPicking() {
+    engine.stopPicker();
+    document.removeEventListener('mousemove', onMove, true);
+    if (overlay) overlay.hidden = true;
+    picking = false;
+  }
+
+  // Called from the Pause and Resume button
+  function setPicking(value) {
+    if (value) startPicking();
+    else stopPicking();
+    render();
+    notify({ type: 'picking', value });
+  }
+
+  function buildPanel() {
     host = document.createElement('div');
     host.style.cssText = 'all: initial;';
     const root = host.attachShadow({ mode: 'closed' });
@@ -149,27 +224,24 @@
     panel = el('div', 'panel');
     root.append(style, overlay, panel);
     document.documentElement.appendChild(host);
-    showMessage('Hover over the page, then click an element. The page will not react to the click.');
-
-    engine.startPicker({ blockPageActions: true, ignore: isOurs, onPick: showPick });
-    document.addEventListener('mousemove', onMove, true);
-    active = true;
   }
 
-  function turnOff() {
-    engine.stopPicker();
-    document.removeEventListener('mousemove', onMove, true);
-    host.remove();
+  // Safe to call more than once: it shows the panel if needed, and sets picking or paused
+  function open(shouldPick) {
+    if (!host) buildPanel();
+    if (shouldPick && !picking) startPicking();
+    if (!shouldPick && picking) stopPicking();
+    render();
+  }
+
+  function close() {
+    if (picking) stopPicking();
+    if (host) host.remove();
     host = null;
     overlay = null;
     panel = null;
-    active = false;
+    lastPick = null;
   }
 
-  function toggle() {
-    if (active) turnOff();
-    else turnOn();
-  }
-
-  window.__locatorFinder = { toggle };
+  window.__locatorFinder = { open, close };
 })();

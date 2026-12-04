@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Locator Finder",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Click any element to get verified locators, including inside open shadow roots.",
-  "permissions": ["activeTab", "scripting"],
-  "action": { "default_title": "Locator Finder: click to turn on or off" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "action": { "default_title": "Locator Finder: click to open or close" },
   "background": { "service_worker": "background.js" }
 }
