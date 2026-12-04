@@ -1,1 +1,3 @@
 node_modules/
+extension/locator-engine.js
+extension/formatters.js

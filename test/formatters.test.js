@@ -13,14 +13,14 @@ describe('formatters', () => {
   it('writes a Selenium locator for a CSS step', () => {
     assert.strictEqual(
       formatters.selenium(single),
-      `await driver.findElement(By.css('[data-test="login"]'));`
+      `const element = await driver.findElement(By.css('[data-test="login"]'));`
     );
   });
 
   it('writes a Selenium locator for an XPath step', () => {
     assert.strictEqual(
       formatters.selenium(xpathOnly),
-      `await driver.findElement(By.xpath('/html[1]/body[1]/button[1]'));`
+      `const element = await driver.findElement(By.xpath('/html[1]/body[1]/button[1]'));`
     );
   });
 
@@ -38,7 +38,7 @@ describe('formatters', () => {
     const step = [{ strategy: 'aria-label', css: `[aria-label="Don't"]` }];
     assert.strictEqual(
       formatters.selenium(step),
-      `await driver.findElement(By.css('[aria-label="Don\\'t"]'));`
+      `const element = await driver.findElement(By.css('[aria-label="Don\\'t"]'));`
     );
   });
 

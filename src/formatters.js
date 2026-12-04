@@ -14,9 +14,10 @@
     return step.css ? `By.css(${js(step.css)})` : `By.xpath(${js(step.xpath)})`;
   }
 
-  // Inside a shadow root, Selenium looks things up through the host's shadow root
+  // Every result ends with a variable called `element`. Inside a shadow root, Selenium
+  // looks things up through the host's shadow root
   function selenium(path) {
-    if (path.length === 1) return `await driver.findElement(${seleniumBy(path[0])});`;
+    if (path.length === 1) return `const element = await driver.findElement(${seleniumBy(path[0])});`;
 
     const lines = [];
     path.forEach((step, i) => {

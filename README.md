@@ -12,6 +12,7 @@ This is the core of a planned set of tools: a locator finder, a Page Object gene
 - Handles **open shadow roots**, including nested ones: it returns a `path` with one locator per level, outermost first, and `resolve(path)` follows it back to the element
 - Tells apart identical elements inside repeated components by their host elements
 - **Click picker:** `startPicker()` listens for clicks and uses `composedPath()` to identify the element that was really clicked, even inside open shadow roots, where a normal click listener only sees the outer host. With `blockPageActions`, the page never reacts to the click.
+- **Generated code is tested by running it:** the round-trip tests take the Selenium code the tool writes, execute it against the fixture pages (including nested shadow roots), and check that it finds the same element the engine started from
 
 ## What it does not do yet
 
